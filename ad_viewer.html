@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Studio — 15초 광고 소재 뷰어</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#08080f;--s1:#111118;--s2:#181820;--s3:#20202a;
+  --border:#28283a;--text:#e0e0ee;--dim:#8888aa;
+  --purple:#7c6ef0;--purple2:#a89bfe;--pink:#f072a0;
+  --green:#00c48c;--yellow:#ffc46b;
+  --r:14px;
+}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+
+/* Header */
+.hdr{text-align:center;padding:40px 0 28px}
+.hdr .kicker{font-size:12px;letter-spacing:5px;color:var(--purple2);margin-bottom:6px}
+.hdr h1{font-size:32px;font-weight:900;background:linear-gradient(135deg,#7c6ef0,#a89bfe,#f072a0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr p{color:var(--dim);font-size:14px;margin-top:6px}
+
+/* Upload */
+#dropZone{border:2px dashed var(--border);border-radius:var(--r);padding:40px;text-align:center;cursor:pointer;background:var(--s1);transition:.2s}
+#dropZone:hover{border-color:var(--purple);background:var(--s2)}
+#dropZone .ico{font-size:40px;margin-bottom:10px}
+#dropZone p{color:var(--dim);font-size:14px}
+#fileIn{display:none}
+
+/* Section title */
+.sec-title{font-size:18px;font-weight:700;margin:32px 0 14px;display:flex;align-items:center;gap:8px}
+.sec-title span{font-size:14px;color:var(--dim);font-weight:400}
+
+/* Info */
+#infoCard{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:24px;display:none;margin-bottom:8px}
+#infoCard h2{font-size:24px;font-weight:800;margin-bottom:8px}
+.meta-row{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.chip{background:var(--s2);padding:3px 12px;border-radius:20px;font-size:13px;color:var(--dim)}
+.essence{font-size:17px;font-weight:600;color:var(--purple2);margin:10px 0 4px}
+.usp-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.usp{background:rgba(124,110,240,.15);color:var(--purple2);padding:4px 12px;border-radius:20px;font-size:13px}
+
+/* Analysis grid */
+#analysisGrid{display:none;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:8px}
+.acard{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:18px}
+.acard h4{font-size:11px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;margin-bottom:10px}
+.acard li{list-style:none;font-size:13px;padding:4px 0;border-bottom:1px solid var(--border);color:var(--text)}
+.acard li:last-child{border:none}
+
+/* Storyboard */
+#sbSection{display:none}
+.concept-bar{background:var(--s1);border-left:3px solid var(--purple);border-radius:0 var(--r) var(--r) 0;padding:14px 18px;margin-bottom:16px;font-size:15px;color:var(--text)}
+.scenes-grid{display:flex;flex-direction:column;gap:14px}
+.scene-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;display:grid;grid-template-columns:240px 1fr}
+.scene-img{position:relative;background:var(--s2)}
+.scene-img img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+.scene-img .no-img{display:flex;align-items:center;justify-content:center;height:100%;min-height:160px;color:var(--dim);font-size:13px;flex-direction:column;gap:6px}
+.scene-badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px}
+.scene-time{position:absolute;bottom:8px;left:8px;background:var(--purple);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px}
+.scene-body{padding:18px}
+.scene-role{font-size:11px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;margin-bottom:6px}
+.scene-overlay{font-size:20px;font-weight:800;margin-bottom:10px}
+.scene-row{display:flex;gap:6px;margin-bottom:6px}
+.scene-label{font-size:11px;color:var(--dim);width:64px;flex-shrink:0;padding-top:2px}
+.scene-val{font-size:13px;color:var(--text);line-height:1.6}
+.prompt-box{margin-top:10px;background:var(--s2);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--dim);line-height:1.6;position:relative}
+.copy-btn{position:absolute;top:6px;right:8px;background:var(--s3);border:1px solid var(--border);color:var(--dim);padding:3px 8px;border-radius:6px;cursor:pointer;font-size:11px;transition:.2s}
+.copy-btn:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+
+/* Tabs */
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{padding:8px 20px;border-radius:10px;background:var(--s1);border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:500;color:var(--dim);transition:.2s}
+.tab:hover{border-color:var(--purple)}
+.tab.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+
+/* Copy cards */
+#copySection{display:none}
+.copy-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:24px;position:relative}
+.copy-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:linear-gradient(to bottom,var(--purple),var(--pink));border-radius:var(--r) 0 0 var(--r)}
+.fw-tag{display:inline-block;background:rgba(124,110,240,.18);color:var(--purple2);font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px;margin-bottom:12px}
+.copy-hl{font-size:22px;font-weight:800;margin-bottom:4px}
+.copy-sub{font-size:14px;color:var(--dim);margin-bottom:18px}
+.cblock{background:var(--s2);border-radius:10px;padding:14px 16px;margin-bottom:10px;position:relative}
+.cblock label{font-size:10px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;display:block;margin-bottom:6px}
+.cblock p{font-size:14px;line-height:1.8;white-space:pre-wrap}
+.htags{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.htag{background:rgba(240,114,160,.12);color:var(--pink);padding:4px 10px;border-radius:16px;font-size:12px}
+.narr-box{background:rgba(0,196,140,.08);border:1px solid rgba(0,196,140,.2);border-radius:10px;padding:14px 16px;margin-top:10px}
+.narr-box label{font-size:10px;letter-spacing:2px;color:var(--green);margin-bottom:6px;display:block}
+.narr-box p{font-size:14px;line-height:1.8;color:var(--text)}
+
+/* Quotes */
+#quotesSection{display:none;margin-bottom:32px}
+.qcard{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:18px 18px 18px 48px;margin-bottom:10px;position:relative}
+.qcard::before{content:'"';position:absolute;left:16px;top:10px;font-size:36px;color:var(--purple);font-family:serif;line-height:1}
+.qcard p{font-size:14px;font-style:italic;color:var(--text)}
+
+/* Lightbox */
+#lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:999;align-items:center;justify-content:center;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:92vw;max-height:92vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
+
+/* Toast */
+#toast{position:fixed;bottom:20px;right:20px;background:var(--green);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:1000}
+#toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="kicker">AD STUDIO</div>
+    <h1>15초 광고 소재 뷰어</h1>
+    <p>네이버 플레이스 리뷰 기반 AI 광고 소재 패키지</p>
+  </div>
+
+  <div id="dropZone">
+    <div class="ico">📂</div>
+    <p><strong>ad_result.json</strong> 을 드래그하거나 클릭하여 로드</p>
+    <p style="margin-top:6px;font-size:12px">ad_generator.py 실행 결과 파일</p>
+    <input type="file" id="fileIn" accept=".json">
+  </div>
+
+  <!-- Info -->
+  <div id="infoCard"></div>
+
+  <!-- Analysis -->
+  <div class="sec-title" id="analysisTitle" style="display:none">🔍 VOC 분석 <span>리뷰에서 추출한 핵심 인사이트</span></div>
+  <div id="analysisGrid"></div>
+
+  <!-- Storyboard -->
+  <div class="sec-title" id="sbTitle" style="display:none">🎬 15초 스토리보드 <span>장면별 키프레임 & 편집 가이드</span></div>
+  <div id="sbSection"></div>
+
+  <!-- Copies -->
+  <div class="sec-title" id="copyTitle" style="display:none">✍️ 광고 카피 <span>AIDA · PAS · Social Proof</span></div>
+  <div class="tabs" id="tabs" style="display:none"></div>
+  <div id="copySection"></div>
+
+  <!-- Quotes -->
+  <div class="sec-title" id="quoteTitle" style="display:none">💬 리뷰 인용</div>
+  <div id="quotesSection"></div>
+</div>
+
+<div id="lb"><img id="lbImg" src="" alt=""></div>
+<div id="toast">클립보드에 복사했습니다</div>
+
+<script>
+const $=s=>document.querySelector(s), show=el=>el&&(el.style.display='block');
+let DATA=null;
+
+// Drop & click upload
+const zone=$('#dropZone'), inp=$('#fileIn');
+zone.addEventListener('click',()=>inp.click());
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.style.borderColor='#7c6ef0'});
+zone.addEventListener('dragleave',()=>zone.style.borderColor='');
+zone.addEventListener('drop',e=>{e.preventDefault();zone.style.borderColor='';load(e.dataTransfer.files[0])});
+inp.addEventListener('change',e=>load(e.target.files[0]));
+
+function load(file){
+  if(!file)return;
+  new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsText(file)})
+    .then(txt=>{DATA=JSON.parse(txt);render();})
+    .catch(e=>alert('파싱 오류: '+e));
+}
+
+function render(){
+  zone.style.display='none';
+  renderInfo(); renderAnalysis(); renderStoryboard(); renderCopies(); renderQuotes();
+}
+
+/* ── Info ── */
+function renderInfo(){
+  const r=DATA.restaurant, a=DATA.analysis||{}, card=$('#infoCard');
+  card.style.display='block';
+  card.innerHTML=`
+    <h2>${r.name}</h2>
+    <div class="meta-row">
+      <span class="chip">📍 ${r.address||''}</span>
+      <span class="chip">⭐ ${r.rating}</span>
+      <span class="chip">💬 리뷰 ${DATA.review_count||r.total_reviews}개</span>
+      <span class="chip">🏷 ${r.category||''}</span>
+    </div>
+    ${a.brand_essence?`<div class="essence">"${a.brand_essence}"</div>`:''}
+    ${a.target_audience?`<div style="font-size:13px;color:var(--dim)">🎯 ${a.target_audience}</div>`:''}
+    ${a.recommended_tone?`<div style="font-size:13px;color:var(--dim);margin-top:4px">🎨 톤앤매너: ${a.recommended_tone}</div>`:''}
+    <div class="usp-list">${(a.usp||[]).map(u=>`<span class="usp">✦ ${u}</span>`).join('')}</div>
+  `;
+}
+
+/* ── Analysis ── */
+function renderAnalysis(){
+  const a=DATA.analysis; if(!a)return;
+  const grid=$('#analysisGrid');
+  grid.style.display='grid';
+  show($('#analysisTitle'));
+  const sections=[
+    {title:'🍽 인기 메뉴',items:a.popular_menus},
+    {title:'🎨 분위기',items:a.mood_keywords},
+    {title:'👅 맛 키워드',items:a.taste_keywords},
+    {title:'💕 감성',items:a.emotion_keywords},
+    {title:'😩 Pain Points',items:a.pain_points},
+  ].filter(s=>s.items&&s.items.length);
+  grid.innerHTML=sections.map(s=>`
+    <div class="acard"><h4>${s.title}</h4><ul>${s.items.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+  `).join('');
+}
+
+/* ── Storyboard ── */
+function renderStoryboard(){
+  const sb=DATA.storyboard; if(!sb)return;
+  const sec=$('#sbSection');
+  sec.style.display='block'; show($('#sbTitle'));
+  const scenes=sb.scenes||[];
+  const imgs=DATA.scene_images||[];
+  const imgMap={}; imgs.forEach(i=>imgMap[i.scene_no]=i);
+
+  sec.innerHTML=`
+    ${sb.concept?`<div class="concept-bar">🎯 영상 컨셉: <strong>${sb.concept}</strong></div>`:''}
+    <div class="scenes-grid">
+      ${scenes.map(sc=>{
+        const img=imgMap[sc.scene_no]||{};
+        const hasImg=img.path;
+        return `<div class="scene-card">
+          <div class="scene-img">
+            ${hasImg
+              ? `<img src="${img.path}" alt="장면 ${sc.scene_no}" onclick="openLb(this.src)">`
+              : `<div class="no-img"><span style="font-size:24px">🖼</span><span>이미지 없음</span></div>`}
+            <span class="scene-badge">Scene ${sc.scene_no}</span>
+            <span class="scene-time">${sc.time_range||''}</span>
+          </div>
+          <div class="scene-body">
+            <div class="scene-role">${sc.role||''}</div>
+            <div class="scene-overlay">${sc.text_overlay||''}</div>
+            ${sc.narration?`<div class="scene-row"><span class="scene-label">나레이션</span><span class="scene-val">${sc.narration}</span></div>`:''}
+            ${sc.text_style?`<div class="scene-row"><span class="scene-label">자막 스타일</span><span class="scene-val">${sc.text_style}</span></div>`:''}
+            ${sc.sound_direction?`<div class="scene-row"><span class="scene-label">사운드</span><span class="scene-val">${sc.sound_direction}</span></div>`:''}
+            ${sc.visual_direction?`<div class="prompt-box"><button class="copy-btn" onclick="copyText(this)">복사</button>${sc.visual_direction}</div>`:''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+/* ── Copies ── */
+function renderCopies(){
+  const copies=DATA.ad_copies; if(!copies)return;
+  const keys=['aida','pas','social_proof'].filter(k=>copies[k]);
+  if(!keys.length)return;
+  show($('#copyTitle'));
+  const tabs=$('#tabs'); tabs.style.display='flex';
+  tabs.innerHTML=keys.map((k,i)=>`<div class="tab${i===0?' on':''}" data-k="${k}">${copies[k].framework||k}</div>`).join('');
+  const sec=$('#copySection'); sec.style.display='block';
+
+  function show_fw(key){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.k===key));
+    const fw=copies[key];
+    const steps={
+      aida:['attention','interest','desire','action'],
+      pas:['problem','agitation','solution','action'],
+      social_proof:['quote1','quote2','stats_line','action']
+    };
+    const labels={attention:'Attention',interest:'Interest',desire:'Desire',action:'CTA',
+      problem:'Problem',agitation:'Agitation',solution:'Solution',
+      quote1:'리뷰 인용 1',quote2:'리뷰 인용 2',stats_line:'수치 강조'};
+    let blocks=(steps[key]||[]).filter(s=>fw[s]).map(s=>cblock(labels[s]||s,fw[s])).join('');
+    if(fw.instagram_copy) blocks+=cblock('📱 인스타그램 카피',fw.instagram_copy);
+    const narr=fw.short_copy_15s;
+    sec.innerHTML=`<div class="copy-card">
+      <span class="fw-tag">${fw.framework} Framework</span>
+      <div class="copy-hl">${fw.headline||''}</div>
+      <div class="copy-sub">${fw.sub_headline||''}</div>
+      ${blocks}
+      ${(fw.hashtags||[]).length?`<div class="htags">${fw.hashtags.map(h=>`<span class="htag">#${h.replace(/^#/,'')}</span>`).join('')}</div>`:''}
+      ${narr?`<div class="narr-box"><label>🎬 15초 나레이션 가이드</label><p>${narr}</p></div>`:''}
+    </div>`;
+    sec.querySelectorAll('.copy-btn').forEach(b=>b.addEventListener('click',()=>copyText(b)));
+  }
+  tabs.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>show_fw(t.dataset.k)));
+  show_fw(keys[0]);
+}
+
+function cblock(label,text){
+  return `<div class="cblock"><label>${label}</label><p>${text}</p><button class="copy-btn">복사</button></div>`;
+}
+
+/* ── Quotes ── */
+function renderQuotes(){
+  const qs=(DATA.analysis||{}).best_quotes; if(!qs||!qs.length)return;
+  show($('#quoteTitle'));
+  const sec=$('#quotesSection'); sec.style.display='block';
+  sec.innerHTML=qs.map(q=>`<div class="qcard"><p>${q}</p></div>`).join('');
+}
+
+/* ── Utilities ── */
+function openLb(src){$('#lbImg').src=src;$('#lb').classList.add('on')}
+$('#lb').addEventListener('click',()=>$('#lb').classList.remove('on'));
+
+function copyText(btn){
+  const text=btn.parentElement.querySelector('p')?.textContent||btn.closest('.prompt-box')?.textContent?.replace('복사','').trim()||'';
+  navigator.clipboard.writeText(text).then(()=>{
+    const t=$('#toast');t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2000);
+  });
+}
+</script>
+</body>
+</html>

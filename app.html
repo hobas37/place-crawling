@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Studio — 네이버 플레이스 광고 소재 생성기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#08080f;--s1:#111118;--s2:#181820;--s3:#22222e;--border:#28283a;--text:#e0e0ee;--dim:#8888aa;--purple:#7c6ef0;--purple2:#a89bfe;--pink:#f072a0;--green:#00c48c;--yellow:#ffc46b;--red:#ff6b6b;--r:14px}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+
+/* Header */
+.hdr{text-align:center;padding:36px 0 24px}
+.hdr .badge{font-size:11px;letter-spacing:5px;color:var(--purple2);margin-bottom:8px}
+.hdr h1{font-size:30px;font-weight:900;background:linear-gradient(135deg,#7c6ef0,#a89bfe,#f072a0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr p{color:var(--dim);font-size:14px;margin-top:6px}
+
+/* Input Card */
+.input-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:28px;margin-bottom:20px}
+.input-card h2{font-size:16px;font-weight:700;margin-bottom:16px}
+.guide{background:rgba(124,110,240,.1);border:1px solid rgba(124,110,240,.25);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:var(--purple2);line-height:1.7}
+.guide a{color:var(--purple2);text-decoration:underline}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px;letter-spacing:.5px}
+.field input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;font-family:inherit;transition:.2s;outline:none}
+.field input:focus{border-color:var(--purple)}
+.field input::placeholder{color:var(--dim)}
+.btn-run{width:100%;padding:14px;background:linear-gradient(135deg,var(--purple),var(--pink));border:none;border-radius:10px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit;margin-top:4px}
+.btn-run:hover{opacity:.9;transform:translateY(-1px)}
+.btn-run:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+/* Progress */
+.progress-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:24px;margin-bottom:20px;display:none}
+.progress-card h2{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--purple);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.log-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;height:260px;overflow-y:auto;font-family:monospace;font-size:12px;line-height:1.7}
+.log-box .step{color:var(--purple2);font-weight:700}
+.log-box .success{color:var(--green)}
+.log-box .error{color:var(--red)}
+.log-box .log{color:var(--dim)}
+.progress-bar{height:4px;background:var(--border);border-radius:4px;margin-bottom:14px;overflow:hidden}
+.progress-bar-inner{height:100%;background:linear-gradient(90deg,var(--purple),var(--pink));border-radius:4px;transition:width .5s;width:0%}
+
+/* Result */
+.result-card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:24px;margin-bottom:20px;display:none}
+.sec-title{font-size:17px;font-weight:700;margin:28px 0 14px;display:flex;align-items:center;gap:8px}
+
+/* Restaurant info */
+.rest-name{font-size:26px;font-weight:800;margin-bottom:6px}
+.meta-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{background:var(--s2);padding:3px 12px;border-radius:20px;font-size:13px;color:var(--dim)}
+.essence{font-size:16px;font-weight:600;color:var(--purple2);margin:10px 0 6px}
+.usp-list{display:flex;gap:8px;flex-wrap:wrap}
+.usp{background:rgba(124,110,240,.15);color:var(--purple2);padding:4px 12px;border-radius:20px;font-size:13px}
+
+/* Analysis */
+.analysis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:8px}
+.acard{background:var(--s2);border-radius:10px;padding:16px}
+.acard h4{font-size:11px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;margin-bottom:8px}
+.acard li{list-style:none;font-size:13px;padding:3px 0;border-bottom:1px solid var(--border);color:var(--text)}
+.acard li:last-child{border:none}
+
+/* Storyboard */
+.concept-bar{background:var(--s2);border-left:3px solid var(--purple);border-radius:0 10px 10px 0;padding:12px 16px;margin-bottom:14px;font-size:14px}
+.scene-card{background:var(--s2);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:220px 1fr;margin-bottom:12px}
+.scene-img{position:relative;background:var(--s3);min-height:150px}
+.scene-img img{width:100%;height:100%;object-fit:cover;cursor:pointer}
+.scene-img .no-img{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;flex-direction:column;gap:4px}
+.sc-badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
+.sc-time{position:absolute;bottom:8px;left:8px;background:var(--purple);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px}
+.scene-body{padding:16px}
+.sc-role{font-size:10px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;margin-bottom:4px}
+.sc-overlay{font-size:19px;font-weight:800;margin-bottom:8px}
+.sc-row{display:flex;gap:6px;margin-bottom:4px}
+.sc-lbl{font-size:11px;color:var(--dim);width:60px;flex-shrink:0;padding-top:1px}
+.sc-val{font-size:13px;line-height:1.6}
+.prompt-box{margin-top:8px;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--dim);line-height:1.6;position:relative}
+
+/* Tabs + Copy */
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{padding:8px 18px;border-radius:10px;background:var(--s2);border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:500;color:var(--dim);transition:.2s}
+.tab.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.copy-card{background:var(--s2);border-radius:10px;padding:22px;position:relative}
+.fw-tag{display:inline-block;background:rgba(124,110,240,.18);color:var(--purple2);font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px;margin-bottom:10px}
+.copy-hl{font-size:22px;font-weight:800;margin-bottom:4px}
+.copy-sub{font-size:14px;color:var(--dim);margin-bottom:16px}
+.cblock{background:var(--bg);border-radius:8px;padding:12px 14px;margin-bottom:8px;position:relative}
+.cblock label{font-size:10px;letter-spacing:2px;color:var(--purple2);text-transform:uppercase;display:block;margin-bottom:5px}
+.cblock p{font-size:14px;line-height:1.8;white-space:pre-wrap;padding-right:40px}
+.cpbtn{position:absolute;top:10px;right:10px;background:var(--s3);border:1px solid var(--border);color:var(--dim);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px;transition:.2s}
+.cpbtn:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+.htags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.htag{background:rgba(240,114,160,.1);color:var(--pink);padding:3px 10px;border-radius:16px;font-size:12px}
+.narr{background:rgba(0,196,140,.08);border:1px solid rgba(0,196,140,.2);border-radius:8px;padding:12px 14px;margin-top:10px}
+.narr label{font-size:10px;letter-spacing:2px;color:var(--green);display:block;margin-bottom:5px}
+.narr p{font-size:14px;line-height:1.8}
+
+/* Quotes */
+.qcard{background:var(--s2);border-radius:10px;padding:16px 16px 16px 44px;margin-bottom:10px;position:relative}
+.qcard::before{content:'"';position:absolute;left:14px;top:8px;font-size:34px;color:var(--purple);font-family:serif;line-height:1}
+
+/* Lightbox */
+#lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:999;align-items:center;justify-content:center;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:92vw;max-height:92vh;border-radius:10px}
+
+/* Toast */
+#toast{position:fixed;bottom:20px;right:20px;background:var(--green);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:1000}
+#toast.on{opacity:1;transform:none}
+
+@media(max-width:700px){.row{grid-template-columns:1fr}.scene-card{grid-template-columns:1fr}.analysis-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="badge">AD STUDIO</div>
+    <h1>15초 광고 소재 자동 생성기</h1>
+    <p>네이버 플레이스 리뷰 → VOC 분석 → 스토리보드 → 키프레임 이미지</p>
+  </div>
+
+  <!-- Input -->
+  <div class="input-card">
+    <h2>🔗 네이버 플레이스 입력</h2>
+    <div class="guide">
+      <strong>사용 방법</strong><br>
+      1. <a href="https://map.naver.com" target="_blank">네이버 지도 →</a> 에서 업체를 검색하고 클릭<br>
+      2. 브라우저 주소창의 URL 전체를 복사 (예: <code>https://map.naver.com/p/search/.../place/12345678</code>)<br>
+      3. 아래에 붙여넣고 <strong>생성 시작</strong> 클릭
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>네이버 플레이스 URL 또는 ID</label>
+        <input id="placeInput" type="text" placeholder="URL 붙여넣기 또는 숫자 ID 입력">
+      </div>
+      <div class="field">
+        <label>Gemini API Key</label>
+        <input id="apiKey" type="password" placeholder="GEMINI_API_KEY (환경변수 설정 시 생략 가능)">
+      </div>
+    </div>
+    <button class="btn-run" id="btnRun" onclick="startPipeline()">🚀 광고 소재 생성 시작</button>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-card" id="progressCard">
+    <div class="progress-bar"><div class="progress-bar-inner" id="progressBar"></div></div>
+    <h2><span class="spinner" id="spinner"></span> <span id="progressTitle">파이프라인 실행 중...</span></h2>
+    <div class="log-box" id="logBox"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard"></div>
+</div>
+
+<div id="lb"><img id="lbImg" src="" alt=""></div>
+<div id="toast">클립보드에 복사했습니다</div>
+
+<script>
+let currentJobId = null;
+
+async function startPipeline() {
+  const placeInput = document.getElementById('placeInput').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!placeInput) { alert('URL 또는 플레이스 ID를 입력하세요.'); return; }
+
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('progressCard').style.display = 'block';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('logBox').innerHTML = '';
+  setProgress(5);
+
+  const res = await fetch('/api/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({place_input: placeInput, gemini_key: apiKey})
+  });
+  const data = await res.json();
+  if (data.error) { appendLog('❌ ' + data.error, 'error'); document.getElementById('btnRun').disabled = false; return; }
+
+  currentJobId = data.job_id;
+  appendLog(`🎯 플레이스 ID: ${data.place_id}`, 'step');
+  streamLogs(data.job_id);
+}
+
+function streamLogs(jobId) {
+  const es = new EventSource(`/api/stream/${jobId}`);
+  let prog = 10;
+
+  es.onmessage = e => {
+    const item = JSON.parse(e.data);
+    if (item.type === 'ping') return;
+    if (item.type === 'step') { prog = Math.min(prog + 20, 90); setProgress(prog); appendLog(item.message, 'step'); }
+    else if (item.type === 'success') appendLog(item.message, 'success');
+    else if (item.type === 'error') appendLog(item.message, 'error');
+    else if (item.type === 'log' && item.message) appendLog(item.message, 'log');
+
+    if (item.type === 'done') {
+      es.close();
+      setProgress(100);
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('progressTitle').textContent = item.success ? '✅ 완료!' : '❌ 실패';
+      document.getElementById('btnRun').disabled = false;
+      if (item.success) loadResult(jobId);
+    }
+  };
+  es.onerror = () => { es.close(); appendLog('연결 오류', 'error'); document.getElementById('btnRun').disabled = false; };
+}
+
+function appendLog(msg, cls) {
+  const box = document.getElementById('logBox');
+  const line = document.createElement('div');
+  line.className = cls || 'log';
+  line.textContent = msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(pct) {
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+async function loadResult(jobId) {
+  const res = await fetch(`/api/result/${jobId}`);
+  const data = await res.json();
+  renderResult(data);
+}
+
+function renderResult(d) {
+  const rc = document.getElementById('resultCard');
+  rc.style.display = 'block';
+  rc.innerHTML = '';
+
+  // Info
+  const r = d.restaurant || {}, a = d.analysis || {};
+  rc.innerHTML += `
+    <div class="rest-name">${r.name||''}</div>
+    <div class="meta-row">
+      <span class="chip">⭐ ${r.rating||''}</span>
+      <span class="chip">💬 ${d.review_count||0}개 리뷰</span>
+      <span class="chip">🏷 ${r.category||''}</span>
+      <span class="chip">📍 ${r.address||''}</span>
+    </div>
+    ${a.brand_essence?`<div class="essence">"${a.brand_essence}"</div>`:''}
+    ${a.target_audience?`<div style="font-size:13px;color:var(--dim);margin-bottom:8px">🎯 ${a.target_audience}</div>`:''}
+    <div class="usp-list">${(a.usp||[]).map(u=>`<span class="usp">✦ ${u}</span>`).join('')}</div>
+  `;
+
+  // Analysis
+  const sections=[
+    {t:'🍽 인기 메뉴',k:'popular_menus'},{t:'🎨 분위기',k:'mood_keywords'},
+    {t:'👅 맛',k:'taste_keywords'},{t:'💕 감성',k:'emotion_keywords'},{t:'😩 Pain Points',k:'pain_points'}
+  ].filter(s=>a[s.k]&&a[s.k].length);
+  if(sections.length){
+    rc.innerHTML+=`<div class="sec-title">🔍 VOC 분석</div><div class="analysis-grid">${
+      sections.map(s=>`<div class="acard"><h4>${s.t}</h4><ul>${a[s.k].map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('')
+    }</div>`;
+  }
+
+  // Storyboard
+  const sb=d.storyboard||{};
+  if(sb.scenes&&sb.scenes.length){
+    const imgs=d.scene_images||[];
+    const imgMap={};imgs.forEach(i=>imgMap[i.scene_no]=i);
+    rc.innerHTML+=`<div class="sec-title">🎬 15초 스토리보드</div>`;
+    if(sb.concept) rc.innerHTML+=`<div class="concept-bar">🎯 <strong>${sb.concept}</strong></div>`;
+    rc.innerHTML+=sb.scenes.map(sc=>{
+      const img=imgMap[sc.scene_no]||{};
+      const imgTag=img.path
+        ?`<img src="/api/image?path=${encodeURIComponent(img.path)}" alt="장면${sc.scene_no}" onclick="openLb(this.src)">`
+        :`<div class="no-img"><span style="font-size:24px">🖼</span><span>생성 실패</span></div>`;
+      return `<div class="scene-card">
+        <div class="scene-img">${imgTag}<span class="sc-badge">Scene ${sc.scene_no}</span><span class="sc-time">${sc.time_range||''}</span></div>
+        <div class="scene-body">
+          <div class="sc-role">${sc.role||''}</div>
+          <div class="sc-overlay">${sc.text_overlay||''}</div>
+          ${sc.narration?`<div class="sc-row"><span class="sc-lbl">나레이션</span><span class="sc-val">${sc.narration}</span></div>`:''}
+          ${sc.sound_direction?`<div class="sc-row"><span class="sc-lbl">사운드</span><span class="sc-val">${sc.sound_direction}</span></div>`:''}
+          ${sc.visual_direction?`<div class="prompt-box">${sc.visual_direction}</div>`:''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Copies
+  const copies=d.ad_copies||{};
+  const fws=['aida','pas','social_proof'].filter(k=>copies[k]);
+  if(fws.length){
+    rc.innerHTML+=`<div class="sec-title">✍️ 광고 카피</div>
+      <div class="tabs">${fws.map((k,i)=>`<div class="tab${i===0?' on':''}" data-k="${k}" onclick="showFw(this,'${k}')">${copies[k].framework||k}</div>`).join('')}</div>
+      <div id="copyArea"></div>`;
+    showFwById(fws[0], copies);
+  }
+
+  // Quotes
+  const qs=a.best_quotes||[];
+  if(qs.length){
+    rc.innerHTML+=`<div class="sec-title">💬 리뷰 인용</div>${qs.map(q=>`<div class="qcard"><p>${q}</p></div>`).join('')}`;
+  }
+
+  rc.scrollIntoView({behavior:'smooth'});
+  window._adCopies = copies;
+}
+
+function showFw(el, key){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===el));
+  showFwById(key, window._adCopies||{});
+}
+
+function showFwById(key, copies){
+  const fw=copies[key]; if(!fw) return;
+  const area=document.getElementById('copyArea'); if(!area) return;
+  const stepMap={aida:['attention','interest','desire','action'],pas:['problem','agitation','solution','action'],social_proof:['quote1','quote2','stats_line','action']};
+  const labels={attention:'Attention',interest:'Interest',desire:'Desire',action:'CTA',problem:'Problem',agitation:'Agitation',solution:'Solution',quote1:'리뷰 인용 1',quote2:'리뷰 인용 2',stats_line:'수치 강조'};
+  const blocks=(stepMap[key]||[]).filter(s=>fw[s]).map(s=>cblock(labels[s]||s,fw[s])).join('');
+  const ig=fw.instagram_copy?cblock('📱 인스타그램 카피',fw.instagram_copy):'';
+  area.innerHTML=`<div class="copy-card">
+    <span class="fw-tag">${fw.framework} Framework</span>
+    <div class="copy-hl">${fw.headline||''}</div>
+    <div class="copy-sub">${fw.sub_headline||''}</div>
+    ${blocks}${ig}
+    <div class="htags">${(fw.hashtags||[]).map(h=>`<span class="htag">#${h.replace(/^#/,'')}</span>`).join('')}</div>
+    ${fw.short_copy_15s?`<div class="narr"><label>🎬 15초 나레이션 가이드</label><p>${fw.short_copy_15s}</p></div>`:''}
+  </div>`;
+}
+
+function cblock(label,text){
+  return `<div class="cblock"><label>${label}</label><p>${text}</p><button class="cpbtn" onclick="cp(this)">복사</button></div>`;
+}
+
+function cp(btn){
+  const t=btn.previousElementSibling.textContent;
+  navigator.clipboard.writeText(t).then(()=>{const el=document.getElementById('toast');el.classList.add('on');setTimeout(()=>el.classList.remove('on'),2000)});
+}
+
+function openLb(src){document.getElementById('lbImg').src=src;document.getElementById('lb').classList.add('on')}
+document.getElementById('lb').addEventListener('click',()=>document.getElementById('lb').classList.remove('on'));
+
+// Enter key support
+document.getElementById('placeInput').addEventListener('keydown',e=>{if(e.key==='Enter')startPipeline()});
+</script>
+</body>
+</html>
