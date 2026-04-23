@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.json
+media/
+downloads/
+.DS_Store
