@@ -125,15 +125,26 @@ def _extract_available_media(data: dict) -> list:
     reviews = data.get("reviews", [])
     videos = []
     images = []
-    for rv in reviews:
+    for i, rv in enumerate(reviews):
+        # 리뷰어별 고유 ID (인덱스) 부여하여 나중에 텍스트와 미디어 매칭에 사용
+        reviewer_id = f"Reviewer_{i}"
         for vid in rv.get("videos", []):
             url = vid.get("trailer_url") or vid.get("url")
             if url:
-                # 리뷰 내용을 함께 포함하여 AI가 문맥을 파악하게 함
-                videos.append({"type": "video", "url": url, "review": rv.get("text", "")[:100]})
+                videos.append({
+                    "type": "video", 
+                    "url": url, 
+                    "review": rv.get("text", "")[:100],
+                    "reviewer_id": reviewer_id
+                })
         for img in rv.get("images", []):
             if img.get("original"):
-                images.append({"type": "image", "url": img["original"], "review": rv.get("text", "")[:100]})
+                images.append({
+                    "type": "image", 
+                    "url": img["original"], 
+                    "review": rv.get("text", "")[:100],
+                    "reviewer_id": reviewer_id
+                })
     
     # 동영상을 앞쪽으로 배치하여 AI가 우선적으로 선택하게 함
     media = videos + images
@@ -209,15 +220,16 @@ def generate_storyboard(client: genai.Client, data: dict, analysis: dict) -> dic
     r = data["restaurant"]
     usp = ", ".join(analysis.get("usp", []))
     available_media = _extract_available_media(data)
-    # 미디어 풀에 리뷰 문맥 포함
-    media_pool = [f"[{i}] {m['type']}: {m['url']} (리뷰내용: {m['review']})" for i, m in enumerate(available_media)]
+    # 미디어 풀에 리뷰 문맥 및 리뷰어 ID 포함
+    media_pool = [f"[{i}] {m['type']}: {m['url']} (ID: {m['reviewer_id']}, 리뷰: {m['review']})" for i, m in enumerate(available_media)]
 
     prompt = f"""'{r['name']}' 광고 스토리보드(5장면)를 작성하세요.
 
-## 핵심 원칙: 리뷰 기반의 진정성 & 문맥 매칭
-1. **리뷰 기반 카피**: 자막(`text_overlay`)과 나레이션(`narration`)은 실제 고객 리뷰의 표현을 적극 활용하세요. (예: "입에서 살살 녹아요", "직접 구워줘서 편해요" 등)
-2. **문맥 일치**: 각 장면의 주제(메뉴, 분위기, 서비스 등)와 [미디어 풀]에 있는 리뷰 내용이 일치하는 미디어를 선택하세요.
-3. **비디오 우선**: 문맥이 맞는다면 동영상(video)을 최우선으로 선택하세요.
+## 핵심 원칙: 중복 방지 및 화자 일치
+1. **중복 사용 금지**: 5개 장면에 **동일한 URL을 절대 중복해서 사용하지 마세요.** 모든 장면은 서로 다른 미디어여야 합니다.
+2. **리뷰어 일치 (Sync)**: 특정 장면에서 어떤 리뷰어의 내용(ID: Reviewer_N)을 나레이션이나 자막으로 사용한다면, 해당 장면의 `real_media_url`도 **반드시 동일한 ID의 미디어** 중에서 선택하세요.
+3. **진정성 있는 카피**: 실제 리뷰의 표현(예: "입에서 살살 녹아요")을 활용하되, 선택한 미디어의 리뷰 내용과 일치해야 합니다.
+4. **비디오 우선**: 조건이 맞다면 video 타입을 우선 선택하세요.
 
 ## 정보: USP={usp}, 컨셉={analysis.get('visual_concept')}
 ## 미디어 풀
