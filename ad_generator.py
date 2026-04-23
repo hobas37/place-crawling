@@ -123,15 +123,21 @@ def load_data(json_path: str) -> dict:
 
 def _extract_available_media(data: dict) -> list:
     reviews = data.get("reviews", [])
-    media = []
+    videos = []
+    images = []
     for rv in reviews:
+        for vid in rv.get("videos", []):
+            url = vid.get("trailer_url") or vid.get("url")
+            if url:
+                # 리뷰 내용을 함께 포함하여 AI가 문맥을 파악하게 함
+                videos.append({"type": "video", "url": url, "review": rv.get("text", "")[:100]})
         for img in rv.get("images", []):
             if img.get("original"):
-                media.append({"type": "image", "url": img["original"], "review": rv.get("text", "")[:30]})
-        for vid in rv.get("videos", []):
-            if vid.get("url"):
-                media.append({"type": "video", "url": vid["url"], "review": rv.get("text", "")[:30]})
-    return media[:30]
+                images.append({"type": "image", "url": img["original"], "review": rv.get("text", "")[:100]})
+    
+    # 동영상을 앞쪽으로 배치하여 AI가 우선적으로 선택하게 함
+    media = videos + images
+    return media[:40]
 
 
 def analyze_reviews(client: genai.Client, data: dict) -> dict:
@@ -203,11 +209,19 @@ def generate_storyboard(client: genai.Client, data: dict, analysis: dict) -> dic
     r = data["restaurant"]
     usp = ", ".join(analysis.get("usp", []))
     available_media = _extract_available_media(data)
-    media_pool = [f"[{i}] {m['type']}: {m['url']}" for i, m in enumerate(available_media)]
+    # 미디어 풀에 리뷰 문맥 포함
+    media_pool = [f"[{i}] {m['type']}: {m['url']} (리뷰내용: {m['review']})" for i, m in enumerate(available_media)]
 
-    prompt = f"""'{r['name']}' 광고 스토리보드(5장면)를 작성하세요. 가급적 실제 미디어를 매칭하세요.
-USP={usp}
-미디어 풀: {chr(10).join(media_pool)}
+    prompt = f"""'{r['name']}' 광고 스토리보드(5장면)를 작성하세요.
+
+## 핵심 원칙: 리뷰 기반의 진정성 & 문맥 매칭
+1. **리뷰 기반 카피**: 자막(`text_overlay`)과 나레이션(`narration`)은 실제 고객 리뷰의 표현을 적극 활용하세요. (예: "입에서 살살 녹아요", "직접 구워줘서 편해요" 등)
+2. **문맥 일치**: 각 장면의 주제(메뉴, 분위기, 서비스 등)와 [미디어 풀]에 있는 리뷰 내용이 일치하는 미디어를 선택하세요.
+3. **비디오 우선**: 문맥이 맞는다면 동영상(video)을 최우선으로 선택하세요.
+
+## 정보: USP={usp}, 컨셉={analysis.get('visual_concept')}
+## 미디어 풀
+{chr(10).join(media_pool)}
 """
 
     print("\n🎬 [STEP 2-1] 15초 스토리보드 생성 중...")
