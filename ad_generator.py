@@ -121,15 +121,25 @@ def load_data(json_path: str) -> dict:
     return data
 
 
-# ════════════════════════════════════════════════════════════════
-# STEP 1: 리뷰 VOC 분석
-# ════════════════════════════════════════════════════════════════
+def _extract_available_media(data: dict) -> list:
+    reviews = data.get("reviews", [])
+    media = []
+    for rv in reviews:
+        for img in rv.get("images", []):
+            if img.get("original"):
+                media.append({"type": "image", "url": img["original"], "review": rv.get("text", "")[:30]})
+        for vid in rv.get("videos", []):
+            if vid.get("url"):
+                media.append({"type": "video", "url": vid["url"], "review": rv.get("text", "")[:30]})
+    return media[:30]
+
 
 def analyze_reviews(client: genai.Client, data: dict) -> dict:
     """리뷰에서 광고 소재 제작에 필요한 핵심 인사이트 추출."""
     r = data["restaurant"]
     reviews = data["reviews"][:MAX_REVIEWS]
     menus   = data["menus"]
+    available_media = _extract_available_media(data)
 
     review_texts = []
     for rv in reviews:
@@ -144,183 +154,148 @@ def analyze_reviews(client: genai.Client, data: dict) -> dict:
         for m in menus
     )
 
-    total_reviews = r.get('total_reviews') or ''
-    prompt = f"""당신은 F&B 광고 전문 마케팅 분석가입니다.
-아래 식당의 고객 리뷰를 분석해 15초 광고 영상 제작에 필요한 인사이트를 JSON으로 추출하세요.
+    prompt = f"""아래 식당의 리뷰와 정보를 분석해 광고 제작용 인사이트를 JSON으로 추출하세요.
 
-## 식당
-이름: {r['name']} | 카테고리: {r['category']} | 평점: {r['rating']} ({total_reviews}개)
-주소: {r['address']}
-
+## 식당: {r['name']} ({r['category']}) | 평점: {r['rating']}
 ## 메뉴
 {menu_lines}
 
-## 리뷰 ({len(review_texts)}개)
-{chr(10).join(review_texts)}
+## 활용 가능한 미디어
+{json.dumps(available_media, ensure_ascii=False, indent=2)}
 
-## 출력 형식 (순수 JSON만 출력, 코드블록 없이)
-{{
-  "brand_essence": "이 식당을 한 문장으로 (20자 이내)",
-  "usp": ["핵심 소구점 1", "소구점 2", "소구점 3"],
-  "popular_menus": ["대표 메뉴 1", "메뉴 2", "메뉴 3"],
-  "mood_keywords": ["분위기 키워드 1", "키워드 2", "키워드 3"],
-  "taste_keywords": ["맛 키워드 1", "키워드 2", "키워드 3"],
-  "emotion_keywords": ["감성 키워드 1", "키워드 2"],
-  "pain_points": ["고객 고민 1", "고민 2"],
-  "best_quotes": ["광고 인용용 리뷰 1", "리뷰 2", "리뷰 3"],
-  "target_audience": "타겟 고객 설명",
-  "recommended_tone": "광고 톤앤매너 (예: 프리미엄, 캐주얼, 감성적)",
-  "visual_concept": "광고 비주얼 컨셉 설명 (50자 이내)",
-  "color_palette": "추천 색상 컨셉 (예: 따뜻한 황금빛과 다크 브라운)"
-}}"""
+## 고객 리뷰 (일부)
+{chr(10).join(review_texts[:20])}
+"""
 
     print("\n🔍 [STEP 1] 리뷰 VOC 분석 중...")
     resp = client.models.generate_content(
         model=TEXT_MODEL,
         contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.3, max_output_tokens=4000),
+        config=types.GenerateContentConfig(
+            system_instruction="당신은 F&B 광고 전문 마케팅 분석가입니다.",
+            response_mime_type="application/json",
+            response_schema={
+                "type": "OBJECT",
+                "properties": {
+                    "brand_essence": {"type": "STRING"},
+                    "usp": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "popular_menus": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "mood_keywords": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "taste_keywords": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "emotion_keywords": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "pain_points": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "best_quotes": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "target_audience": {"type": "STRING"},
+                    "recommended_tone": {"type": "STRING"},
+                    "visual_concept": {"type": "STRING"},
+                    "color_palette": {"type": "STRING"}
+                },
+                "required": ["brand_essence", "usp", "popular_menus", "best_quotes"]
+            },
+            temperature=0.2,
+        ),
     )
-    raw = _extract_json(resp.text or "")
-    try:
-        result = json.loads(raw)
-    except json.JSONDecodeError:
-        print(f"  ⚠️  JSON 파싱 실패, 기본값 사용\n  원본: {raw[:300]}")
-        result = {"brand_essence": r["name"], "usp": [], "error": "parse_failed"}
-
-    print(f"  ✅ 브랜드 에센스: {result.get('brand_essence')}")
-    print(f"  ✅ 톤앤매너: {result.get('recommended_tone')}")
-    return result
+    return json.loads(resp.text)
 
 
-# ════════════════════════════════════════════════════════════════
-# STEP 2: 15초 스토리보드 + 광고 카피 생성
-# ════════════════════════════════════════════════════════════════
+def generate_storyboard(client: genai.Client, data: dict, analysis: dict) -> dict:
+    """15초 5장면 스토리보드 생성."""
+    r = data["restaurant"]
+    usp = ", ".join(analysis.get("usp", []))
+    available_media = _extract_available_media(data)
+    media_pool = [f"[{i}] {m['type']}: {m['url']}" for i, m in enumerate(available_media)]
 
-def generate_storyboard_and_copies(client: genai.Client, data: dict, analysis: dict) -> dict:
-    """
-    15초 5장면 스토리보드와 AIDA/PAS/Social Proof 광고 카피를 한 번에 생성.
-    """
-    r    = data["restaurant"]
-    tone = analysis.get("recommended_tone", "프리미엄")
-    usp  = ", ".join(analysis.get("usp", []))
-    menus = ", ".join(analysis.get("popular_menus", []))
-    mood  = ", ".join(analysis.get("mood_keywords", []))
-    taste = ", ".join(analysis.get("taste_keywords", []))
-    quotes = analysis.get("best_quotes", [])
-    palette = analysis.get("color_palette", "")
-    visual  = analysis.get("visual_concept", "")
+    prompt = f"""'{r['name']}' 광고 스토리보드(5장면)를 작성하세요. 가급적 실제 미디어를 매칭하세요.
+USP={usp}
+미디어 풀: {chr(10).join(media_pool)}
+"""
 
-    prompt = f"""당신은 한국 최고의 F&B 광고 크리에이티브 디렉터입니다.
-'{r['name']}' ({r['category']}) 식당의 15초 광고 영상 제작을 위한 스토리보드와 광고 카피를 작성하세요.
-
-## 식당 분석
-- 브랜드 에센스: {analysis.get('brand_essence')}
-- 핵심 소구점: {usp}
-- 대표 메뉴: {menus}
-- 분위기: {mood}
-- 맛 키워드: {taste}
-- 비주얼 컨셉: {visual}
-- 색상 컨셉: {palette}
-- 톤앤매너: {tone}
-- 타겟: {analysis.get('target_audience')}
-- 리뷰 인용: {json.dumps(quotes, ensure_ascii=False)}
-
-## 출력 형식 (순수 JSON만, 코드블록 없이)
-{{
-  "storyboard": {{
-    "title": "광고 영상 제목",
-    "total_seconds": 15,
-    "concept": "전체 광고 영상 컨셉 한 줄 설명",
-    "scenes": [
-      {{
-        "scene_no": 1,
-        "time_range": "0~3초",
-        "role": "오프닝 — 시선 강탈",
-        "visual_direction": "카메라 앵글, 피사체, 조명, 움직임 등 촬영/이미지 생성 지시 (영어로, 상세하게)",
-        "text_overlay": "화면에 표시할 자막 텍스트 (짧게, 15자 이내)",
-        "text_style": "자막 스타일 설명 (폰트 컬러, 위치 등)",
-        "narration": "나레이션/보이스오버 텍스트 (없으면 빈 문자열)",
-        "sound_direction": "배경음악/효과음 방향",
-        "image_prompt_en": "이 장면의 이미지 생성용 영어 프롬프트 (Gemini/DALL-E용, 상세하게)"
-      }},
-      {{ "scene_no": 2, "time_range": "3~6초", "role": "핵심 메뉴 클로즈업", ... }},
-      {{ "scene_no": 3, "time_range": "6~9초", "role": "분위기/공간 쇼케이스", ... }},
-      {{ "scene_no": 4, "time_range": "9~12초", "role": "사회적 증거/리뷰 하이라이트", ... }},
-      {{ "scene_no": 5, "time_range": "12~15초", "role": "클로징 CTA", ... }}
-    ]
-  }},
-  "ad_copies": {{
-    "aida": {{
-      "framework": "AIDA",
-      "headline": "헤드라인 (15자 이내)",
-      "sub_headline": "서브 헤드라인 (30자 이내)",
-      "attention": "주의 문구",
-      "interest": "관심 유발 문구",
-      "desire": "욕망 자극 문구",
-      "action": "CTA 문구",
-      "hashtags": ["태그1", "태그2", "태그3", "태그4", "태그5"],
-      "instagram_copy": "인스타그램용 전체 카피 (이모지 포함, 200자 이내)",
-      "short_copy_15s": "15초 영상 자막 전체 흐름 요약 (나레이션 가이드)"
-    }},
-    "pas": {{
-      "framework": "PAS",
-      "headline": "헤드라인 (15자 이내)",
-      "sub_headline": "서브 헤드라인 (30자 이내)",
-      "problem": "문제 제시",
-      "agitation": "공감/선동",
-      "solution": "해결책 제시",
-      "action": "CTA 문구",
-      "hashtags": ["태그1", "태그2", "태그3", "태그4", "태그5"],
-      "instagram_copy": "인스타그램용 전체 카피 (이모지 포함, 200자 이내)",
-      "short_copy_15s": "15초 영상 자막 전체 흐름 요약"
-    }},
-    "social_proof": {{
-      "framework": "Social Proof",
-      "headline": "헤드라인 (15자 이내)",
-      "sub_headline": "서브 헤드라인 (30자 이내)",
-      "quote1": "리뷰 인용 1",
-      "quote2": "리뷰 인용 2",
-      "stats_line": "수치 강조 문구",
-      "action": "CTA 문구",
-      "hashtags": ["태그1", "태그2", "태그3", "태그4", "태그5"],
-      "instagram_copy": "인스타그램용 전체 카피 (이모지 포함, 200자 이내)",
-      "short_copy_15s": "15초 영상 자막 전체 흐름 요약"
-    }}
-  }}
-}}
-
-작성 규칙:
-1. storyboard scenes 배열은 정확히 5개
-2. image_prompt_en 은 Gemini 이미지 생성 모델에 바로 사용할 수 있도록 매우 상세하게 (100자 이상)
-3. 카피는 자연스러운 한국어, 과장 없이 리뷰 근거 기반
-4. 스토리보드는 실제 영상 편집자가 보고 바로 작업할 수 있을 정도로 구체적으로"""
-
-    print("\n🎬 [STEP 2] 15초 스토리보드 & 광고 카피 생성 중...")
+    print("\n🎬 [STEP 2-1] 15초 스토리보드 생성 중...")
     resp = client.models.generate_content(
         model=TEXT_MODEL,
         contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.7, max_output_tokens=8000),
+        config=types.GenerateContentConfig(
+            system_instruction="당신은 F&B 광고 디렉터입니다. 15초 5장면 스토리보드를 JSON으로 작성하세요.",
+            response_mime_type="application/json",
+            response_schema={
+                "type": "OBJECT",
+                "properties": {
+                    "title": {"type": "STRING"},
+                    "concept": {"type": "STRING"},
+                    "scenes": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "scene_no": {"type": "INTEGER"},
+                                "time_range": {"type": "STRING"},
+                                "role": {"type": "STRING"},
+                                "visual_direction": {"type": "STRING"},
+                                "real_media_url": {"type": "STRING"},
+                                "media_type": {"type": "STRING"},
+                                "text_overlay": {"type": "STRING"},
+                                "narration": {"type": "STRING"},
+                                "image_prompt_en": {"type": "STRING"}
+                            },
+                            "required": ["scene_no", "time_range", "role", "visual_direction", "text_overlay", "narration"]
+                        }
+                    }
+                },
+                "required": ["title", "concept", "scenes"]
+            },
+            temperature=0.7,
+        ),
     )
-    raw = _extract_json(resp.text or "")
-    try:
-        result = json.loads(raw)
-    except json.JSONDecodeError:
-        print(f"  ⚠️  JSON 파싱 실패\n  원본 앞부분: {raw[:400]}")
-        result = {"error": "parse_failed", "raw": raw}
+    return json.loads(resp.text)
 
-    # 미리보기
-    sb = result.get("storyboard", {})
-    print(f"  ✅ 영상 컨셉: {sb.get('concept', 'N/A')}")
-    for sc in sb.get("scenes", []):
-        print(f"     장면 {sc.get('scene_no')} [{sc.get('time_range')}] {sc.get('role')} — 자막: \"{sc.get('text_overlay')}\"")
 
-    copies = result.get("ad_copies", {})
-    for fw_key in ["aida", "pas", "social_proof"]:
-        fw = copies.get(fw_key, {})
-        if fw:
-            print(f"  ✅ [{fw.get('framework')}] {fw.get('headline')}")
+def generate_ad_copies(client: genai.Client, data: dict, analysis: dict) -> dict:
+    """AIDA/PAS/Social Proof 광고 카피 생성."""
+    r = data["restaurant"]
+    usp = ", ".join(analysis.get("usp", []))
+    quotes = analysis.get("best_quotes", [])
 
-    return result
+    prompt = f"""'{r['name']}' 광고 카피 3종을 작성하세요.
+USP: {usp}
+리뷰: {json.dumps(quotes, ensure_ascii=False)}
+"""
+
+    print("✍️ [STEP 2-2] 광고 카피 3종 생성 중...")
+    copy_schema = {
+        "type": "OBJECT",
+        "properties": {
+            "framework": {"type": "STRING"},
+            "headline": {"type": "STRING"},
+            "sub_headline": {"type": "STRING"},
+            "action": {"type": "STRING"},
+            "hashtags": {"type": "ARRAY", "items": {"type": "STRING"}},
+            "instagram_copy": {"type": "STRING"},
+            "short_copy_15s": {"type": "STRING"}
+        },
+        "required": ["framework", "headline", "action"]
+    }
+    
+    resp = client.models.generate_content(
+        model=TEXT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction="당신은 광고 카피라이터입니다. AIDA, PAS, Social Proof 프레임워크 기반 카피를 JSON으로 작성하세요.",
+            response_mime_type="application/json",
+            response_schema={
+                "type": "OBJECT",
+                "properties": {
+                    "aida": {**copy_schema, "properties": {**copy_schema["properties"], "attention": {"type": "STRING"}, "interest": {"type": "STRING"}, "desire": {"type": "STRING"}}},
+                    "pas": {**copy_schema, "properties": {**copy_schema["properties"], "problem": {"type": "STRING"}, "agitation": {"type": "STRING"}, "solution": {"type": "STRING"}}},
+                    "social_proof": {**copy_schema, "properties": {**copy_schema["properties"], "quote1": {"type": "STRING"}, "quote2": {"type": "STRING"}, "stats_line": {"type": "STRING"}}}
+                },
+                "required": ["aida", "pas", "social_proof"]
+            },
+            temperature=0.7,
+        ),
+    )
+    return json.loads(resp.text)
+    # ── STEP 3: 장면별 이미지 생성 ───────────────────────────────
+    images = generate_scene_images(client, storyboard, analysis, out_dir)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -343,6 +318,24 @@ def generate_scene_images(
     for scene in scenes:
         no     = scene.get("scene_no", 0)
         role   = scene.get("role", "")
+        real_url = scene.get("real_media_url", "")
+        
+        # 실제 미디어가 있으면 AI 생성 스킵 (단, 나중에 오버레이 등 필요할 수 있으니 구조는 유지)
+        if real_url:
+            print(f"  [{no}/{len(scenes)}] 장면 {no}: 고객 미디어 활용 ({scene.get('media_type')})")
+            results.append({
+                "scene_no": no,
+                "role": role,
+                "time_range": scene.get("time_range"),
+                "filename": None,
+                "path": real_url,
+                "is_real": True,
+                "media_type": scene.get("media_type"),
+                "text_overlay": scene.get("text_overlay"),
+                "narration": scene.get("narration"),
+            })
+            continue
+
         base_p = scene.get("image_prompt_en", "")
         fname  = f"scene_{no:02d}.png"
 
@@ -433,19 +426,19 @@ def main():
         json.dumps(analysis, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    # ── STEP 2: 스토리보드 + 카피 ────────────────────────────────
-    combined = generate_storyboard_and_copies(client, data, analysis)
-    storyboard = combined.get("storyboard", {})
-    ad_copies  = combined.get("ad_copies", {})
-
+    # ── STEP 2-1: 스토리보드 생성 ───────────────────────────────
+    storyboard = generate_storyboard(client, data, analysis)
     (out_dir / "storyboard.json").write_text(
         json.dumps(storyboard, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+
+    # ── STEP 2-2: 광고 카피 생성 ───────────────────────────────
+    ad_copies = generate_ad_copies(client, data, analysis)
     (out_dir / "ad_copies.json").write_text(
         json.dumps(ad_copies, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    # ── STEP 3: 장면별 이미지 ─────────────────────────────────────
+    # ── STEP 3: 장면별 이미지 생성 ───────────────────────────────
     images = generate_scene_images(client, storyboard, analysis, out_dir)
 
     # ── 통합 결과 ─────────────────────────────────────────────────

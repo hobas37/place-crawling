@@ -268,17 +268,31 @@ function renderResult(d) {
     if(sb.concept) rc.innerHTML+=`<div class="concept-bar">🎯 <strong>${sb.concept}</strong></div>`;
     rc.innerHTML+=sb.scenes.map(sc=>{
       const img=imgMap[sc.scene_no]||{};
-      const imgTag=img.path
-        ?`<img src="/api/image?path=${encodeURIComponent(img.path)}" alt="장면${sc.scene_no}" onclick="openLb(this.src)">`
-        :`<div class="no-img"><span style="font-size:24px">🖼</span><span>생성 실패</span></div>`;
+      let mediaTag = '';
+      
+      if (img.path) {
+        if (img.media_type === 'video') {
+          mediaTag = `<video src="${img.path}" controls poster="" style="width:100%;height:100%;object-fit:cover"></video>`;
+        } else if (img.is_real) {
+          // 실제 URL인 경우 직접 로드 (CORS 이슈 가능성 있으나 보통 CDN은 허용)
+          mediaTag = `<img src="${img.path}" alt="장면${sc.scene_no}" onclick="openLb(this.src)">`;
+        } else {
+          // AI 생성 이미지인 경우 프록시 사용
+          mediaTag = `<img src="/api/image?path=${encodeURIComponent(img.path)}" alt="장면${sc.scene_no}" onclick="openLb(this.src)">`;
+        }
+      } else {
+        mediaTag = `<div class="no-img"><span style="font-size:24px">🖼</span><span>미디어 없음</span></div>`;
+      }
+
       return `<div class="scene-card">
-        <div class="scene-img">${imgTag}<span class="sc-badge">Scene ${sc.scene_no}</span><span class="sc-time">${sc.time_range||''}</span></div>
+        <div class="scene-img">${mediaTag}<span class="sc-badge">Scene ${sc.scene_no}</span><span class="sc-time">${sc.time_range||''}</span></div>
         <div class="scene-body">
           <div class="sc-role">${sc.role||''}</div>
           <div class="sc-overlay">${sc.text_overlay||''}</div>
           ${sc.narration?`<div class="sc-row"><span class="sc-lbl">나레이션</span><span class="sc-val">${sc.narration}</span></div>`:''}
           ${sc.sound_direction?`<div class="sc-row"><span class="sc-lbl">사운드</span><span class="sc-val">${sc.sound_direction}</span></div>`:''}
           ${sc.visual_direction?`<div class="prompt-box">${sc.visual_direction}</div>`:''}
+          ${img.is_real ? `<div style="font-size:10px;color:var(--green);margin-top:4px">✓ 실제 고객 리뷰 미디어 활용됨</div>` : ''}
         </div>
       </div>`;
     }).join('');
